@@ -1,4 +1,4 @@
-import { ENDPOINT, NAME, FULL_NAME } from "./config.js";
+import { ENDPOINT, NAME, FULL_NAME } from "./config.js?v=6";
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -13,10 +13,21 @@ async function post(data) {
 }
 const toBlob = async b64 => (await fetch("data:image/jpeg;base64," + b64)).blob();
 
+/* Hinweis zur Steuerung: bleibt, bis man losläuft. Gedrückte Tasten leuchten mit. */
+let leaving = 0;
+function moved() {
+  if (leaving || $("hint").hidden) return;
+  $("hint").classList.add("used"); $("stick").classList.remove("demo");
+  leaving = setTimeout(() => $("hint").classList.add("off"), 2500);
+}
+for (const [type, on] of [["keydown", true], ["keyup", false]]) addEventListener(type, e => {
+  for (const k of document.querySelectorAll("#hint kbd")) if (k.dataset.k.split(" ").includes(e.code)) k.classList.toggle("on", on);
+});
+
 /* Galerie */
 let works = [], room = null;
 try {
-  const { createRoom } = await import("./room.js");
+  const { createRoom } = await import("./room.js?v=6");
   room = createRoom($("room"), {
     name: FULL_NAME,
     onMove(i, here, rooms) {
@@ -24,7 +35,7 @@ try {
       $("where").textContent = i === null ? `Raum ${here + 1} von ${rooms}` : w ? w.title || `Bild ${i + 1} von ${works.length}` : "Noch leer";
     },
     onPick(i) { if (!works[i]) openPanel(); },
-    onWalk() { $("hint").classList.add("off"); },
+    onWalk: moved,
   });
 } catch (e) { console.error(e); }
 
@@ -66,9 +77,7 @@ function explore() {
   if (!room) return;
   $("walk").hidden = false; $("stick").hidden = !TOUCH; $("room").focus({ preventScroll: true });
   if (hinted) return; hinted = true;
-  $("hint").textContent = TOUCH ? "Wischen zum Umsehen. Laufen mit dem Kreis links oder tipp auf den Boden."
-    : "Klick auf den Boden zum Laufen, zieh zum Umsehen. Mausrad und W A S D gehen auch.";
-  $("hint").hidden = false; setTimeout(() => $("hint").classList.add("off"), 12000);
+  $("hint").hidden = false; $("hint").classList.toggle("touch", TOUCH); $("stick").classList.toggle("demo", TOUCH);
 }
 async function talk() {
   await say(`Hi, bist du ${NAME}?`, "first");
@@ -100,7 +109,7 @@ async function talk() {
   const s = $("stick"), knob = s.firstElementChild; let id = null;
   const set = (x, y) => { if (room) { room.stick.x = x; room.stick.y = -y; } knob.style.transform = `translate(${x*36}px,${y*36}px)`; };
   const read = e => { const r = s.getBoundingClientRect(); let x = (e.clientX-r.left-r.width/2)/45, y = (e.clientY-r.top-r.height/2)/45; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } set(x, y); };
-  s.addEventListener("pointerdown", e => { id = e.pointerId; s.setPointerCapture(id); room?.halt(); $("hint").classList.add("off"); read(e); });
+  s.addEventListener("pointerdown", e => { id = e.pointerId; s.setPointerCapture(id); room?.halt(); moved(); read(e); });
   s.addEventListener("pointermove", e => { if (e.pointerId === id) read(e); });
   for (const t of ["pointerup", "pointercancel"]) s.addEventListener(t, e => { if (e.pointerId === id) { id = null; set(0, 0); } });
 }
@@ -112,8 +121,8 @@ const label = () => { $("send").textContent = items.length > 1 ? `${items.length
 function openPanel() { if (!panel.open) panel.showModal(); }
 $("openUpload").onclick = openPanel;
 $("close").onclick = () => panel.close();
-$("prev").onclick = () => { $("hint").classList.add("off"); room.step(-1); };
-$("next").onclick = () => { $("hint").classList.add("off"); room.step(1); };
+$("prev").onclick = () => { moved(); room.step(-1); };
+$("next").onclick = () => { moved(); room.step(1); };
 
 async function thumbnail(file) {
   try {

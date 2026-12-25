@@ -27,11 +27,28 @@ button,input,textarea{font:inherit;color:inherit}
 #walk{position:fixed;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:stretch;padding-inline:12px;pointer-events:none}
 #walk>*{pointer-events:auto}
 #where{margin:0;flex:0 1 240px;min-width:0;display:grid;place-items:center;text-align:center;line-height:1.2;color:var(--paper);font-weight:600;background:var(--ink);border-block:1px solid var(--paper);padding:6px 12px;overflow-wrap:anywhere}
-#hint{position:fixed;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 62px);translate:-50% 0;margin:0;width:max-content;max-width:calc(100vw - 32px);background:var(--paper);padding:8px 14px;text-align:center;transition:opacity .6s}
-#hint.off{opacity:0;pointer-events:none}
+#hint{position:fixed;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 66px);translate:-50% 0;width:max-content;max-width:min(500px,calc(100vw - 32px));background:var(--paper);padding:18px 22px;display:flex;align-items:center;gap:22px;transition:opacity .6s;pointer-events:none}
+#hint.off{opacity:0}
+#hint p{margin:0}#hint strong{display:block;font-size:20px;line-height:1.2;margin-bottom:4px;letter-spacing:-.01em}
+#hint .swipe,#hint .forTouch,#hint.touch .keys,#hint.touch .forKeys{display:none}
+.keys{display:grid;grid-template-columns:repeat(3,48px);gap:5px;flex:none}
+.keys kbd{height:48px;display:grid;place-items:center;border:1.5px solid var(--ink);border-radius:7px;animation:press 5.2s infinite}
+.keys kbd:first-child{grid-column:2}.keys kbd:nth-child(2){grid-column:1}
+.keys svg{width:24px;fill:none;stroke:currentColor;stroke-width:2.2}
+.keys kbd:nth-child(4){animation-delay:1.3s}.keys kbd:nth-child(3){animation-delay:2.6s}.keys kbd:nth-child(2){animation-delay:3.9s}
+.used .keys kbd{animation:none}
+.keys kbd.on{background:var(--ink);color:var(--paper);translate:0 2px}
+@keyframes press{0%,17%{background:var(--ink);color:var(--paper);translate:0 2px}22%,100%{background:var(--paper);color:var(--ink);translate:0 0}}
+#hint.touch{bottom:auto;top:calc(max(18px,env(safe-area-inset-top)) + 66px);flex-direction:column;gap:10px;text-align:center;padding:16px 20px}
+#hint.touch .swipe,#hint.touch .forTouch{display:block}
+.swipe{width:130px;height:34px;border-radius:17px;background:var(--mid)}
+.swipe i{display:block;width:34px;height:34px;border-radius:50%;background:var(--ink);animation:swipe 2.4s ease-in-out infinite alternate}
+@keyframes swipe{0%,12%{translate:0 0}88%,100%{translate:96px 0}}
+#stick.demo{background:rgb(0 0 0/.6)}
+#stick.demo i{animation:stick 2.2s ease-in-out infinite}
+@keyframes stick{0%,20%,100%{translate:0 0}45%,75%{translate:0 -32px}}
 #stick{position:fixed;left:20px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 66px);width:112px;height:112px;border-radius:50%;background:rgb(0 0 0/.28);border:1px solid rgb(255 255 255/.7);touch-action:none}
 #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:var(--paper)}
-@media(pointer:coarse){#hint{bottom:auto;top:calc(max(18px,env(safe-area-inset-top)) + 60px)}}
 dialog{margin:0 0 0 auto;width:min(540px,100vw);max-width:none;height:100dvh;max-height:none;border:0;padding:0;background:var(--paper);color:var(--ink)}
 dialog::backdrop{background:rgb(0 0 0/.5)}
 form{padding:22px clamp(18px,4vw,30px) 0;display:grid;gap:18px}
@@ -56,4 +73,4 @@ input,textarea{width:100%;border:1px solid #767676;border-radius:0;background:#f
 .small{font-size:15px;margin:0}
 .send{position:sticky;bottom:0;background:var(--paper);padding:12px 0 max(18px,env(safe-area-inset-bottom))}
 .send .btn{width:100%;min-height:54px}
-@media(prefers-reduced-motion:reduce){#log p{animation:none}}
+@media(prefers-reduced-motion:reduce){#log p,.keys kbd,.swipe i,#stick.demo i{animation:none}}
