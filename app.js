@@ -42,7 +42,12 @@ const loaded = (async () => {
 const say = async (text, cls = "") => {
   const p = document.createElement("p"); p.className = "dots"; p.textContent = "..."; $("log").append(p);
   await wait(Math.min(1100, 300 + text.length * 8));
-  p.className = cls; p.textContent = text; await wait(200);
+  p.className = cls; p.textContent = "";
+  text.split(/\[(.+?)\]\((.+?)\)/).forEach((t, i, all) => {        // [Text](Adresse) wird ein Link
+    if (i % 3 === 0) p.append(t);
+    if (i % 3 === 1) { const a = document.createElement("a"); a.textContent = t; a.href = all[i+1]; a.target = "_blank"; a.rel = "noopener"; p.append(a); }
+  });
+  $("log").scrollTop = 1e6; await wait(350);
 };
 const ask = opts => new Promise(done => {
   $("replies").replaceChildren(...opts.map(([label, value], i) => {
@@ -67,21 +72,22 @@ function explore() {
 }
 async function talk() {
   await say(`Hi, bist du ${NAME}?`, "first");
-  while (!await ask([["Ja, bin ich", true], ["Nein", false]])) {
-    await say(`Dann war der Link für jemand anderen gedacht. Gib ihn gern an ${NAME} weiter.`);
-    await say(`Oder bist du doch ${NAME}?`);
+  while (!await ask([["Ja, bin ich", true], ["Nee", false]])) {
+    await say(`Ah okay, dann ist der Link falsch gelandet. Schick ihn mal an ${NAME} weiter.`);
+    await say("Oder bist du's doch?");
   }
   await Promise.race([loaded, wait(4000)]);
-  if (works.length) await say("Schön, dass du wieder da bist. Deine Arbeiten hängen schon.");
+  if (works.length) await say("Hey, da bist du ja wieder! Deine Sachen hängen schon. Wenn dir noch was einfällt, immer her damit.");
   else {
-    await say("Schön, dass du da bist. Das hier wird deine Galerie: Räume, durch die man im Browser laufen kann.");
-    await say("Noch sind die Wände leer. Lad bitte alle deine Bilder hoch, sie verteilen sich dann von selbst.");
+    await say("Hey, schön dass du da bist! Wir bauen dir gerade eine eigene Portfolio-Seite.");
+    await say("Die Idee haben wir von [Frantz Lamothe](https://frantz-lamothe.com/), das ist ein Maler. Auf seiner Seite läufst du durch eine Galerie und schaust dir seine Bilder an. Fanden wir richtig stark, also gibt's das jetzt für dich, mit deinem Logo.");
+    await say("Was noch fehlt, ist dein Portfolio, die Wände sind ja noch leer. Lad einfach alles hier hoch, ums Aufhängen musst du dich nicht kümmern.");
   }
   for (;;) {
-    const a = await ask([["Bilder hochladen", "up"], ["Erst mal umschauen", "look"], ["Was soll ich schicken?", "what"]]);
+    const a = await ask([["Portfolio hochladen", "up"], ["Erst mal umschauen", "look"], ["Was braucht ihr genau?", "what"]]);
     if (a === "what") {
-      await say("Kampagnen, Shootings, Logos, Entwürfe: alles, was du zeigen willst. Als Bild oder PDF, in der größten Datei, die du hast.");
-      await say("Einfach alles auf einmal auswählen. Titel kannst du dazuschreiben, musst du aber nicht.");
+      await say("Alles, worauf du stolz bist: Kampagnen, Shootings, Logos, Entwürfe. Bilder oder PDFs, am liebsten in voller Auflösung.");
+      await say("Du kannst alles auf einmal auswählen. Titel kannst du dazuschreiben, muss aber nicht sein.");
       continue;
     }
     explore(); if (a === "up") openPanel();
@@ -190,8 +196,8 @@ $("form").onsubmit = async e => {
   }
   panel.close(); if (done) room?.visit(first);
   $("log").replaceChildren(); $("replies").replaceChildren(); $("chat").hidden = false; $("walk").hidden = $("stick").hidden = $("hint").hidden = true;
-  await say(done ? `${done === 1 ? "Dein Bild ist angekommen und hängt" : `Deine ${done} Bilder sind angekommen und hängen`} jetzt an der Wand. Danke dir!` : "Dein Text ist angekommen. Danke dir!");
-  await ask([["Weiter durch die Galerie", 1]]); explore();
+  await say(done ? `${done === 1 ? "Dein Bild ist da und hängt" : `Alle ${done} Bilder sind da und hängen`} schon an der Wand. Sieht direkt anders aus, oder? Danke dir!` : "Dein Text ist da, danke dir!");
+  await ask([["Zeig mal", 1]]); explore();
 };
 
 if (new URLSearchParams(location.search).has("test")) window.galerie = room;

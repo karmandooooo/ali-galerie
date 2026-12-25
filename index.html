@@ -33,20 +33,20 @@
 <dialog id="panel" aria-labelledby="panelTitle">
   <form id="form" novalidate>
     <div class="head">
-      <h1 id="panelTitle">Deine Arbeiten</h1>
+      <h1 id="panelTitle">Her mit deinem Portfolio</h1>
       <button type="button" id="close" class="btn plain">Schließen</button>
     </div>
     <label id="drop">
       <input id="files" type="file" multiple accept="image/*,.heic,.heif,.tif,.tiff,.pdf">
       <strong>Alle Bilder auswählen</strong>
-      <span>Oder hierher ziehen. So viele du willst, bis 30 MB pro Datei. Sie verteilen sich von selbst auf die Wände.</span>
+      <span>Oder zieh sie einfach hier rein. So viele du willst, nur keine Datei über 30 MB.</span>
     </label>
     <p id="note" role="status"></p>
     <ul id="list"></ul>
     <label class="field">Über dich (freiwillig)
-      <textarea id="about" rows="3" maxlength="4000" placeholder="Ein paar Sätze für die Seite"></textarea>
+      <textarea id="about" rows="3" maxlength="4000" placeholder="Zwei, drei Sätze für die Seite, wenn du magst"></textarea>
     </label>
-    <p class="small">Deine Dateien landen in einem privaten Google-Drive-Ordner. Sehen kann sie nur, wer deinen persönlichen Link hat.</p>
+    <p class="small">Das landet bei uns in einem privaten Drive-Ordner. Sehen kann es nur, wer deinen Link hat.</p>
     <div class="send"><button id="send" class="btn main" type="submit">Hochladen</button></div>
   </form>
 </dialog>
