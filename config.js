@@ -2,3 +2,4 @@
 // Der geheime Code gehört NICHT hierher, er steht nur im Link (#k=...).
 export const ENDPOINT = "";
 export const NAME = "Ali";
+export const FULL_NAME = "Ali Sabah";

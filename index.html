@@ -5,48 +5,49 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#1d4b43">
-<title>Alis Galerie</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/rethink-sans@5/index.css">
+<meta name="theme-color" content="#d9d9d7">
+<title>Ali Sabah</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/schibsted-grotesk@5/index.css">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 </head>
 <body>
-<canvas id="room" tabindex="0" aria-label="Begehbare Galerie. Mit den Pfeiltasten gehst du von Bild zu Bild."></canvas>
+<canvas id="room" tabindex="0" aria-label="Begehbare Galerie. Pfeiltasten oder W, A, S, D zum Laufen, ziehen zum Umsehen."></canvas>
 
-<header>
-  <button id="openUpload" class="btn" hidden>Bilder hochladen</button>
-</header>
+<button id="openUpload" class="btn main" hidden>Bilder hochladen</button>
 
 <section id="chat" aria-label="Begrüßung">
   <div id="log" aria-live="polite"></div>
   <div id="replies"></div>
 </section>
 
+<p id="hint" hidden></p>
+<div id="stick" hidden aria-hidden="true"><i></i></div>
 <nav id="walk" hidden aria-label="Rundgang">
-  <button id="prev" class="btn" aria-label="Zurück gehen">Zurück</button>
+  <button id="prev" class="btn" aria-label="Zum vorigen Bild gehen">Zurück</button>
   <p id="where"></p>
-  <button id="next" class="btn" aria-label="Weiter gehen">Weiter</button>
+  <button id="next" class="btn" aria-label="Zum nächsten Bild gehen">Weiter</button>
 </nav>
 
 <dialog id="panel" aria-labelledby="panelTitle">
   <form id="form" novalidate>
     <div class="head">
-      <h1 id="panelTitle">Deine Bilder</h1>
+      <h1 id="panelTitle">Deine Arbeiten</h1>
       <button type="button" id="close" class="btn plain">Schließen</button>
     </div>
     <label id="drop">
       <input id="files" type="file" multiple accept="image/*,.heic,.heif,.tif,.tiff,.pdf">
-      <strong>Bilder auswählen</strong>
-      <span>oder hierher ziehen. Bis 30 MB pro Datei.</span>
+      <strong>Alle Bilder auswählen</strong>
+      <span>Oder hierher ziehen. So viele du willst, bis 30 MB pro Datei. Sie verteilen sich von selbst auf die Wände.</span>
     </label>
     <p id="note" role="status"></p>
     <ul id="list"></ul>
     <label class="field">Über dich (freiwillig)
-      <textarea id="about" rows="4" maxlength="4000" placeholder="Wer bist du, was malst du, woher kommst du?"></textarea>
+      <textarea id="about" rows="3" maxlength="4000" placeholder="Ein paar Sätze für die Seite"></textarea>
     </label>
-    <p class="small">Deine Dateien landen in einem privaten Google-Drive-Ordner. Öffentlich wird dadurch noch nichts.</p>
-    <button id="send" class="btn main" type="submit">Hochladen</button>
+    <p class="small">Deine Dateien landen in einem privaten Google-Drive-Ordner. Sehen kann sie nur, wer deinen persönlichen Link hat.</p>
+    <div class="send"><button id="send" class="btn main" type="submit">Hochladen</button></div>
   </form>
 </dialog>
 <noscript>Diese Galerie braucht JavaScript.</noscript>
