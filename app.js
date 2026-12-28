@@ -1,8 +1,7 @@
-import { ENDPOINT, NAME, FULL_NAME } from "./config.js?v=7";
-import { BILDER } from "./bilder.js?v=7";
+import { ENDPOINT, FULL_NAME } from "./config.js?v=8";
+import { BEREICHE } from "./bilder.js?v=8";
 
 const $ = id => document.getElementById(id);
-const wait = ms => new Promise(r => setTimeout(r, ms));
 const MAX = 30 * 1024 * 1024;
 const KEY = new URLSearchParams(location.hash.slice(1)).get("k") || "";
 const TOUCH = matchMedia("(pointer:coarse)").matches;
@@ -14,119 +13,60 @@ async function post(data) {
 }
 const toBlob = async b64 => (await fetch("data:image/jpeg;base64," + b64)).blob();
 
-/* Hinweis zur Steuerung: bleibt, bis man losläuft. Gedrückte Tasten leuchten mit. */
-let leaving = 0;
-function moved() {
-  if (leaving || $("hint").hidden) return;
-  $("hint").classList.add("used"); $("stick").classList.remove("demo");
-  leaving = setTimeout(() => $("hint").classList.add("off"), 2500);
-}
-for (const [type, on] of [["keydown", true], ["keyup", false]]) addEventListener(type, e => {
-  for (const k of document.querySelectorAll("#hint kbd")) if (k.dataset.k.split(" ").includes(e.code)) k.classList.toggle("on", on);
-});
+/* Galerie: feste Bereiche, neue Uploads kommen als eigener Bereich ans Ende. */
+const fest = BEREICHE.map(([name, list]) => ({ name, works: list.map(([file, title, w, h]) => ({ title, w, h, src: "bilder/" + file, load: async () => { const r = await fetch("bilder/" + file); return r.ok ? r.blob() : null; } })) }));
+let neu = [], room = null;
+const groups = () => neu.length ? [...fest, { name: "Neu dazugekommen", works: neu }] : fest;
 
-/* Galerie */
-// Die feste Auswahl hängt immer, neue Uploads kommen dahinter.
-const fest = BILDER.map(([file, title]) => ({ title, load: async () => { const r = await fetch("bilder/" + file); return r.ok ? r.blob() : null; } }));
-let works = fest, room = null;
+function show() {
+  $("groups").replaceChildren(...groups().map((g, i) => { const b = document.createElement("button"); b.textContent = g.name; b.onclick = () => { moved(); room ? room.group(i) : document.querySelectorAll("#plain h2")[i].scrollIntoView({ behavior: "smooth" }); }; return b; }));
+  if (room) return room.setWorks(groups());
+  // Ohne 3D: dieselben Arbeiten als einfache Seite.
+  document.body.classList.add("flat"); $("room").hidden = true; $("plain").hidden = false;
+  $("plain").replaceChildren(...groups().flatMap(g => {
+    const h = document.createElement("h2"); h.textContent = g.name;
+    return [h, ...g.works.filter(w => w.src).map(w => { const f = document.createElement("figure"), i = new Image(); i.loading = "lazy"; i.width = w.w; i.height = w.h; i.src = w.src; i.alt = w.title; const c = document.createElement("figcaption"); c.textContent = w.title; f.append(i, c); return f; })];
+  }));
+}
+function moved() { $("hint").classList.add("off"); }
 try {
-  const { createRoom } = await import("./room.js?v=7");
+  const { createRoom } = await import("./room.js?v=8");
   room = createRoom($("room"), {
-    name: FULL_NAME,
-    onMove(i, here, rooms) {
-      const w = works[i];
-      $("where").textContent = i === null ? `Raum ${here + 1} von ${rooms}` : w ? w.title || `Bild ${i + 1} von ${works.length}` : "Noch leer";
+    name: FULL_NAME, onWalk: moved,
+    onMove(s, zoom) {
+      const b = document.createElement("strong"), n = document.createElement("span");
+      b.textContent = s.kind === "intro" ? FULL_NAME : s.title || `Bild ${s.nr}`;
+      n.textContent = s.kind === "work" ? `${groups()[s.group].name}, ${s.nr} von ${s.count}` : s.kind === "head" ? `${s.count} Arbeiten` : "Portfolio";
+      $("where").replaceChildren(b, n); $("small").hidden = !zoom;
+      [...$("groups").children].forEach((c, i) => { const on = i === s.group; if (on && !c.hasAttribute("aria-current")) $("groups").scrollTo({ left: c.offsetLeft - 20, behavior: "smooth" }); c.toggleAttribute("aria-current", on); });
     },
-    onPick(i) { if (!works[i]) openPanel(); },
-    onWalk: moved,
   });
-  room.setWorks(works);
+  $("walk").hidden = $("hint").hidden = false;
+  $("hint").textContent = TOUCH ? "Wisch dich an der Wand entlang. Tipp ein Bild an, dann wird es groß." : "Scroll dich an der Wand entlang. Klick ein Bild an, dann wird es groß.";
 } catch (e) { console.error(e); }
+show();
 
 // Alles, was schon im Drive liegt, hängt für jeden mit dem persönlichen Link.
 const loaded = (async () => {
   if (!ENDPOINT || !KEY) return;
   try {
     const { items } = await post({ action: "list" });
-    works = [...fest, ...items.map(w => ({ ...w, load: async () => { const { data } = await post({ action: "thumb", file: w.file }); return data ? toBlob(data) : null; } }))];
-    room?.setWorks(works);
+    neu = items.map(w => ({ ...w, load: async () => { const { data } = await post({ action: "thumb", file: w.file }); return data ? toBlob(data) : null; } }));
+    if (neu.length) show();
   } catch (e) { console.error("Galerie konnte nicht geladen werden", e); }
 })();
-
-/* Gespräch */
-const say = async (text, cls = "") => {
-  const p = document.createElement("p"); p.className = "dots"; p.textContent = "..."; $("log").append(p);
-  await wait(Math.min(1100, 300 + text.length * 8));
-  p.className = cls; p.textContent = "";
-  text.split(/\[(.+?)\]\((.+?)\)/).forEach((t, i, all) => {        // [Text](Adresse) wird ein Link
-    if (i % 3 === 0) p.append(t);
-    if (i % 3 === 1) { const a = document.createElement("a"); a.textContent = t; a.href = all[i+1]; a.target = "_blank"; a.rel = "noopener"; p.append(a); }
-  });
-  $("log").scrollTop = 1e6; await wait(350);
-};
-const ask = opts => new Promise(done => {
-  $("replies").replaceChildren(...opts.map(([label, value], i) => {
-    const b = document.createElement("button"); b.className = i ? "btn" : "btn main"; b.textContent = label;
-    b.onclick = () => {
-      $("replies").replaceChildren(); $("log").replaceChildren();
-      const p = document.createElement("p"); p.className = "me"; p.textContent = label; $("log").append(p);
-      done(value);
-    };
-    return b;
-  }));
-});
-let hinted = false;
-function explore() {
-  $("chat").hidden = true; $("openUpload").hidden = false;
-  if (!room) return;
-  $("walk").hidden = false; $("stick").hidden = !TOUCH; $("room").focus({ preventScroll: true });
-  if (hinted) return; hinted = true;
-  $("hint").hidden = false; $("hint").classList.toggle("touch", TOUCH); $("stick").classList.toggle("demo", TOUCH);
-}
-async function talk() {
-  await say(`Hi, bist du ${NAME}?`, "first");
-  while (!await ask([["Ja, bin ich", true], ["Nee", false]])) {
-    await say(`Ah okay, dann ist der Link falsch gelandet. Schick ihn mal an ${NAME} weiter.`);
-    await say("Oder bist du's doch?");
-  }
-  await Promise.race([loaded, wait(4000)]);
-  if (works.length > fest.length) await say("Hey, da bist du ja wieder! Deine Sachen hängen schon. Wenn dir noch was einfällt, immer her damit.");
-  else {
-    await say("Hey, schön dass du da bist! Wir bauen dir gerade eine eigene Portfolio-Seite.");
-    await say("Die Idee haben wir von [Frantz Lamothe](https://frantz-lamothe.com/), das ist ein Maler. Auf seiner Seite läufst du durch eine Galerie und schaust dir seine Bilder an. Fanden wir richtig stark, also gibt's das jetzt für dich, mit deinem Logo.");
-    await say("Ein paar deiner besten Arbeiten hängen schon. Lauf einfach mal durch. Wenn dir was fehlt, her damit, ums Aufhängen musst du dich nicht kümmern.");
-  }
-  for (;;) {
-    const a = await ask([["Galerie anschauen", "look"], ["Mehr hochladen", "up"], ["Was braucht ihr genau?", "what"]]);
-    if (a === "what") {
-      await say("Alles, worauf du stolz bist: Kampagnen, Shootings, Logos, Entwürfe. Bilder oder PDFs, am liebsten in voller Auflösung.");
-      await say("Du kannst alles auf einmal auswählen. Titel kannst du dazuschreiben, muss aber nicht sein.");
-      continue;
-    }
-    explore(); if (a === "up") openPanel();
-    return;
-  }
-}
-
-/* Steuerkreis für Touch */
-{
-  const s = $("stick"), knob = s.firstElementChild; let id = null;
-  const set = (x, y) => { if (room) { room.stick.x = x; room.stick.y = -y; } knob.style.transform = `translate(${x*36}px,${y*36}px)`; };
-  const read = e => { const r = s.getBoundingClientRect(); let x = (e.clientX-r.left-r.width/2)/45, y = (e.clientY-r.top-r.height/2)/45; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } set(x, y); };
-  s.addEventListener("pointerdown", e => { id = e.pointerId; s.setPointerCapture(id); room?.halt(); moved(); read(e); });
-  s.addEventListener("pointermove", e => { if (e.pointerId === id) read(e); });
-  for (const t of ["pointerup", "pointercancel"]) s.addEventListener(t, e => { if (e.pointerId === id) { id = null; set(0, 0); } });
-}
 
 /* Upload */
 let items = [], busy = false, sentAbout = "";
 const panel = $("panel"), note = t => { $("note").textContent = t; };
-const label = () => { $("send").textContent = items.length > 1 ? `${items.length} Bilder hochladen` : "Hochladen"; };
-function openPanel() { if (!panel.open) panel.showModal(); }
+const label = () => { $("send").textContent = items.length > 1 ? `${items.length} Dateien hochladen` : "Hochladen"; };
+function openPanel() { room?.unzoom(); if (!panel.open) panel.showModal(); if (!ENDPOINT) note("Der Upload wird gerade noch eingerichtet. Bald kannst du hier alles hochladen."); }
 $("openUpload").onclick = openPanel;
 $("close").onclick = () => panel.close();
 $("prev").onclick = () => { moved(); room.step(-1); };
 $("next").onclick = () => { moved(); room.step(1); };
+$("small").onclick = () => room.unzoom();
+$("home").onclick = () => room ? room.home() : scrollTo({ top: 0, behavior: "smooth" });
 
 async function thumbnail(file) {
   try {
@@ -144,7 +84,7 @@ async function addFiles(files) {
   if (busy) return;
   const bad = [];
   for (const file of files) {
-    if (!/^image\/|^application\/pdf$/.test(file.type) && !/\.(heic|heif|tiff?|pdf)$/i.test(file.name)) { bad.push(`${file.name} ist kein Bild und kein PDF.`); continue; }
+    if (!/^image\/|^application\/pdf$/.test(file.type) && !/\.(heic|heif|tiff?|pdf|ai|eps|psd|indd|svg|zip|docx?|pptx?)$/i.test(file.name)) { bad.push(`${file.name}: Dieses Dateiformat geht nicht.`); continue; }
     if (file.size > MAX) { bad.push(`${file.name} ist größer als 30 MB.`); continue; }
     const thumb = await thumbnail(file), li = make("li");
     let pic;
@@ -175,12 +115,12 @@ const REASON = { key: "Der Link ist nicht vollständig. Öffne ihn noch einmal g
 $("form").onsubmit = async e => {
   e.preventDefault(); if (busy) return;
   const about = $("about").value.trim(), newAbout = about && about !== sentAbout;
-  if (!items.length && !newAbout) return note("Wähl zuerst mindestens ein Bild aus.");
-  if (!ENDPOINT) return note("Der Upload ist noch nicht eingerichtet.");
+  if (!items.length && !newAbout) return note("Wähl zuerst mindestens eine Datei aus.");
+  if (!ENDPOINT) return note("Der Upload wird gerade noch eingerichtet. Bald kannst du hier alles hochladen.");
   if (!KEY) return note(REASON.key);
   busy = true; $("send").disabled = $("files").disabled = $("about").disabled = true; note("");
   await loaded;
-  const queue = [...items], ready = [], first = works.length; let next = 0, done = 0, failed = 0;
+  const queue = [...items], ready = []; let next = 0, done = 0, failed = 0;
   const progress = () => { $("send").textContent = `${done} von ${queue.length} angekommen`; };
   const worker = async () => {
     while (next < queue.length) {
@@ -190,7 +130,7 @@ $("form").onsubmit = async e => {
       try {
         const title = it.title.value.trim(), info = it.info.value.trim();
         const r = await post({ action: "file", id: it.id, order: Date.now() + n, name: it.file.name, type: it.file.type, title, info, data: await base64(it.file), thumb: it.thumb ? await base64(it.thumb) : "" });
-        ready[n] = { file: r.file, title, info, load: async () => it.thumb };
+        if (it.thumb) ready[n] = { file: r.file, title, info, load: async () => it.thumb };
         items = items.filter(x => x !== it); it.li.remove(); done++;
       } catch (err) {
         failed++; it.state.className = "file bad"; it.state.textContent = REASON[err.message] || "Nicht angekommen. Versuch es noch einmal.";
@@ -200,18 +140,15 @@ $("form").onsubmit = async e => {
     }
   };
   if (queue.length) { progress(); await Promise.all([worker(), worker()]); }
-  works = [...works, ...ready.filter(Boolean)]; if (done) room?.setWorks(works);
+  if (ready.some(Boolean)) { neu = [...neu, ...ready.filter(Boolean)]; show(); }
   let aboutFailed = false;
   if (newAbout) try { await post({ action: "about", id: crypto.randomUUID(), text: about }); sentAbout = about; } catch { aboutFailed = true; }
   busy = false; $("send").disabled = $("files").disabled = $("about").disabled = false; label();
   if (failed || aboutFailed) {
     return note([done && `${done} angekommen.`, failed && `${failed} nicht angekommen, du findest ${failed === 1 ? "es" : "sie"} noch in der Liste.`, aboutFailed && "Dein Text ist nicht angekommen. Tippe noch einmal auf Hochladen."].filter(Boolean).join(" "));
   }
-  panel.close(); if (done) room?.visit(first);
-  $("log").replaceChildren(); $("replies").replaceChildren(); $("chat").hidden = false; $("walk").hidden = $("stick").hidden = $("hint").hidden = true;
-  await say(done ? `${done === 1 ? "Dein Bild ist da und hängt" : `Alle ${done} Bilder sind da und hängen`} schon an der Wand. Sieht direkt anders aus, oder? Danke dir!` : "Dein Text ist da, danke dir!");
-  await ask([["Zeig mal", 1]]); explore();
+  note(done ? `${done === 1 ? "Deine Datei ist" : `Alle ${done} Dateien sind`} angekommen, danke dir!` : "Dein Text ist da, danke dir!");
+  if (ready.some(Boolean)) room?.group(fest.length);
 };
 
 if (new URLSearchParams(location.search).has("test")) window.galerie = room;
-talk();
