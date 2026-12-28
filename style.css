@@ -43,8 +43,8 @@ button,input,textarea{font:inherit;color:inherit}
 }
 @media(max-width:480px){.brand{font-size:0;gap:0}.brand img{width:44px}#openUpload{padding-inline:14px;font-size:16px}}
 .flat,html:has(.flat){overflow:auto;height:auto}
-.flat #top{position:sticky;background:var(--mid);padding-bottom:10px}.flat #small{display:none}
-#plain{max-width:900px;margin:auto;padding:24px 16px 60px}
+.flat #top{background:var(--mid);padding-bottom:10px}.flat #small{display:none}
+#plain{max-width:900px;margin:auto;padding:130px 16px 60px}
 #plain h2{font-size:34px;letter-spacing:-.03em;margin:48px 0 16px;scroll-margin-top:130px}
 #plain figure{margin:0 0 28px}#plain img{width:100%;height:auto;display:block}#plain figcaption{padding-top:8px}
 dialog{margin:0 0 0 auto;width:min(540px,100vw);max-width:none;height:100dvh;max-height:none;border:0;padding:0;background:var(--paper);color:var(--ink)}
