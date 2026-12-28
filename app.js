@@ -1,4 +1,5 @@
-import { ENDPOINT, NAME, FULL_NAME } from "./config.js?v=6";
+import { ENDPOINT, NAME, FULL_NAME } from "./config.js?v=7";
+import { BILDER } from "./bilder.js?v=7";
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -25,9 +26,11 @@ for (const [type, on] of [["keydown", true], ["keyup", false]]) addEventListener
 });
 
 /* Galerie */
-let works = [], room = null;
+// Die feste Auswahl hängt immer, neue Uploads kommen dahinter.
+const fest = BILDER.map(([file, title]) => ({ title, load: async () => { const r = await fetch("bilder/" + file); return r.ok ? r.blob() : null; } }));
+let works = fest, room = null;
 try {
-  const { createRoom } = await import("./room.js?v=6");
+  const { createRoom } = await import("./room.js?v=7");
   room = createRoom($("room"), {
     name: FULL_NAME,
     onMove(i, here, rooms) {
@@ -37,6 +40,7 @@ try {
     onPick(i) { if (!works[i]) openPanel(); },
     onWalk: moved,
   });
+  room.setWorks(works);
 } catch (e) { console.error(e); }
 
 // Alles, was schon im Drive liegt, hängt für jeden mit dem persönlichen Link.
@@ -44,7 +48,7 @@ const loaded = (async () => {
   if (!ENDPOINT || !KEY) return;
   try {
     const { items } = await post({ action: "list" });
-    works = items.map(w => ({ ...w, load: async () => { const { data } = await post({ action: "thumb", file: w.file }); return data ? toBlob(data) : null; } }));
+    works = [...fest, ...items.map(w => ({ ...w, load: async () => { const { data } = await post({ action: "thumb", file: w.file }); return data ? toBlob(data) : null; } }))];
     room?.setWorks(works);
   } catch (e) { console.error("Galerie konnte nicht geladen werden", e); }
 })();
@@ -86,14 +90,14 @@ async function talk() {
     await say("Oder bist du's doch?");
   }
   await Promise.race([loaded, wait(4000)]);
-  if (works.length) await say("Hey, da bist du ja wieder! Deine Sachen hängen schon. Wenn dir noch was einfällt, immer her damit.");
+  if (works.length > fest.length) await say("Hey, da bist du ja wieder! Deine Sachen hängen schon. Wenn dir noch was einfällt, immer her damit.");
   else {
     await say("Hey, schön dass du da bist! Wir bauen dir gerade eine eigene Portfolio-Seite.");
     await say("Die Idee haben wir von [Frantz Lamothe](https://frantz-lamothe.com/), das ist ein Maler. Auf seiner Seite läufst du durch eine Galerie und schaust dir seine Bilder an. Fanden wir richtig stark, also gibt's das jetzt für dich, mit deinem Logo.");
-    await say("Was noch fehlt, ist dein Portfolio, die Wände sind ja noch leer. Lad einfach alles hier hoch, ums Aufhängen musst du dich nicht kümmern.");
+    await say("Ein paar deiner besten Arbeiten hängen schon. Lauf einfach mal durch. Wenn dir was fehlt, her damit, ums Aufhängen musst du dich nicht kümmern.");
   }
   for (;;) {
-    const a = await ask([["Portfolio hochladen", "up"], ["Erst mal umschauen", "look"], ["Was braucht ihr genau?", "what"]]);
+    const a = await ask([["Galerie anschauen", "look"], ["Mehr hochladen", "up"], ["Was braucht ihr genau?", "what"]]);
     if (a === "what") {
       await say("Alles, worauf du stolz bist: Kampagnen, Shootings, Logos, Entwürfe. Bilder oder PDFs, am liebsten in voller Auflösung.");
       await say("Du kannst alles auf einmal auswählen. Titel kannst du dazuschreiben, muss aber nicht sein.");
@@ -196,7 +200,7 @@ $("form").onsubmit = async e => {
     }
   };
   if (queue.length) { progress(); await Promise.all([worker(), worker()]); }
-  works.push(...ready.filter(Boolean)); if (done) room?.setWorks(works);
+  works = [...works, ...ready.filter(Boolean)]; if (done) room?.setWorks(works);
   let aboutFailed = false;
   if (newAbout) try { await post({ action: "about", id: crypto.randomUUID(), text: about }); sentAbout = about; } catch { aboutFailed = true; }
   busy = false; $("send").disabled = $("files").disabled = $("about").disabled = false; label();
