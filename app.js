@@ -1,5 +1,5 @@
-import { ENDPOINT, FULL_NAME } from "./config.js?v=10";
-import { BEREICHE } from "./bilder.js?v=10";
+import { ENDPOINT, FULL_NAME } from "./config.js?v=11";
+import { BEREICHE } from "./bilder.js?v=11";
 
 const $ = id => document.getElementById(id);
 const MAX = 30 * 1024 * 1024;
@@ -32,7 +32,7 @@ function show() {
 }
 function moved() { $("hint").classList.add("off"); }
 try {
-  const { createRoom } = await import("./room.js?v=10");
+  const { createRoom } = await import("./room.js?v=11");
   room = createRoom($("room"), {
     name: FULL_NAME, onWalk: moved,
     onMove(s, zoom) {
@@ -62,7 +62,7 @@ const loaded = (async () => {
 let items = [], busy = false, sentAbout = "";
 const panel = $("panel"), note = t => { $("note").textContent = t; };
 const label = () => { $("send").textContent = items.length > 1 ? `${items.length} Dateien hochladen` : "Hochladen"; };
-function openPanel() { room?.unzoom(); if (!panel.open) panel.showModal(); if (!ENDPOINT) note("Der Upload wird gerade noch eingerichtet. Bald kannst du hier alles hochladen."); }
+function openPanel() { room?.unzoom(); if (!panel.open) panel.showModal(); if (!KEY) note(REASON.key); }
 $("openUpload").onclick = openPanel;
 $("close").onclick = () => panel.close();
 $("prev").onclick = () => { moved(); room.step(-1); };
@@ -112,7 +112,7 @@ addEventListener("beforeunload", e => { if (busy) e.preventDefault(); });
 const base64 = file => new Promise((ok, no) => {
   const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(file);
 });
-const REASON = { key: "Der Link ist nicht vollständig. Öffne ihn noch einmal genau so, wie du ihn bekommen hast.", full: "Der Ordner nimmt gerade nichts mehr an. Sag kurz Bescheid.", type: "Dieses Dateiformat geht nicht." };
+const REASON = { key: "Hochladen geht nur über deinen persönlichen Link. Öffne ihn genau so, wie du ihn bekommen hast.", full: "Der Ordner nimmt gerade nichts mehr an. Sag kurz Bescheid.", type: "Dieses Dateiformat geht nicht." };
 
 $("form").onsubmit = async e => {
   e.preventDefault(); if (busy) return;
