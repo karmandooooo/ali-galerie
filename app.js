@@ -1,5 +1,5 @@
-import { ENDPOINT, FULL_NAME } from "./config.js?v=8";
-import { BEREICHE } from "./bilder.js?v=8";
+import { ENDPOINT, FULL_NAME } from "./config.js?v=10";
+import { BEREICHE } from "./bilder.js?v=10";
 
 const $ = id => document.getElementById(id);
 const MAX = 30 * 1024 * 1024;
@@ -14,7 +14,9 @@ async function post(data) {
 const toBlob = async b64 => (await fetch("data:image/jpeg;base64," + b64)).blob();
 
 /* Galerie: feste Bereiche, neue Uploads kommen als eigener Bereich ans Ende. */
-const fest = BEREICHE.map(([name, list]) => ({ name, works: list.map(([file, title, w, h]) => ({ title, w, h, src: "bilder/" + file, load: async () => { const r = await fetch("bilder/" + file); return r.ok ? r.blob() : null; } })) }));
+const hole = async pfad => { const r = await fetch(pfad); return r.ok ? r.blob() : null; };
+const bild = ([file, title, w, h]) => ({ title, w, h, src: "bilder/" + file, load: () => hole("bilder/" + file), small: () => hole("bilder/klein/" + file) });
+const fest = BEREICHE.map(([name, list]) => ({ name, works: list.map(e => Array.isArray(e[1]) ? { title: e[0], parts: e[1].map(bild) } : bild(e)) }));
 let neu = [], room = null;
 const groups = () => neu.length ? [...fest, { name: "Neu dazugekommen", works: neu }] : fest;
 
@@ -25,18 +27,18 @@ function show() {
   document.body.classList.add("flat"); $("room").hidden = true; $("plain").hidden = false;
   $("plain").replaceChildren(...groups().flatMap(g => {
     const h = document.createElement("h2"); h.textContent = g.name;
-    return [h, ...g.works.filter(w => w.src).map(w => { const f = document.createElement("figure"), i = new Image(); i.loading = "lazy"; i.width = w.w; i.height = w.h; i.src = w.src; i.alt = w.title; const c = document.createElement("figcaption"); c.textContent = w.title; f.append(i, c); return f; })];
+    return [h, ...g.works.flatMap(w => w.parts ? w.parts.map(p => ({ ...p, title: `${w.title}, ${p.title}` })) : [w]).filter(w => w.src).map(w => { const f = document.createElement("figure"), i = new Image(); i.loading = "lazy"; i.width = w.w; i.height = w.h; i.src = w.src; i.alt = w.title; const c = document.createElement("figcaption"); c.textContent = w.title; f.append(i, c); return f; })];
   }));
 }
 function moved() { $("hint").classList.add("off"); }
 try {
-  const { createRoom } = await import("./room.js?v=8");
+  const { createRoom } = await import("./room.js?v=10");
   room = createRoom($("room"), {
     name: FULL_NAME, onWalk: moved,
     onMove(s, zoom) {
       const b = document.createElement("strong"), n = document.createElement("span");
       b.textContent = s.kind === "intro" ? FULL_NAME : s.title || `Bild ${s.nr}`;
-      n.textContent = s.kind === "work" ? `${groups()[s.group].name}, ${s.nr} von ${s.count}` : s.kind === "head" ? `${s.count} Arbeiten` : "Portfolio";
+      n.textContent = s.kind === "work" ? s.parts.length > 1 ? `${s.parts[s.part].title}, Bild ${s.part + 1} von ${s.parts.length}` : groups()[s.group].name : s.kind === "head" ? `${s.count} Arbeiten` : "Portfolio";
       $("where").replaceChildren(b, n); $("small").hidden = !zoom;
       [...$("groups").children].forEach((c, i) => { const on = i === s.group; if (on && !c.hasAttribute("aria-current")) $("groups").scrollTo({ left: c.offsetLeft - 20, behavior: "smooth" }); c.toggleAttribute("aria-current", on); });
     },

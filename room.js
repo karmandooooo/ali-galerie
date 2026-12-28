@@ -68,12 +68,23 @@ export function createRoom(el, { name, onMove, onWalk }) {
 
   // stops: alles, wovor man stehen bleiben kann. Der erste ist die Eingangswand.
   let scene = null, stops = [], r = 30, L = 188;
-  let u = 0, to = 0, vel = 0, dist = 9, zoom = false, idle = 0, near = -1;
+  let u = 0, to = 0, vel = 0, dist = 9, zoom = false, idle = 0, near = -1, told = "", high = 0, hidden = false;
   const wrap = d => ((d % L) + L*1.5) % L - L/2;     // kürzester Weg im Kreis
+
+  const LOW = -.545;                               // Unterkante des großen Bildes einer Serie
+  function frame(s, a) {                           // Rahmen passt sich dem Format des Bildes an
+    const h = Math.min(s.h, s.w/a), w = h*a; s.fw = w; s.fh = h; s.y = s.parts.length > 1 ? LOW+h/2 : 0;
+    s.face.scale.set(w, h, 1); s.edge.scale.set(w+.012, h+.012, .07); s.shadow.scale.set(w+.42, h+.42, 1);
+    s.face.position.y = s.edge.position.y = s.y; s.shadow.position.y = s.y-.07;
+  }
+  function mark(s) {                               // das gezeigte kleine Bild bekommt einen kräftigen Rahmen
+    s.minis.forEach((m, k) => { const on = k === s.part ? .055 : .01; m.e.scale.set(m.w+on, m.h+on, .04); });
+  }
+  function pick(s, k) { if (k !== s.part) { s.part = k; mark(s); s.state = 0; } dirty = true; }
 
   function build(groups) {
     if (scene) {
-      stops.forEach(s => s.tex?.dispose());
+      stops.forEach(s => { s.tex?.dispose(); s.minis?.forEach(m => m.tex?.dispose()); });
       scene.traverse(o => { if (o.isMesh) { if (o.geometry !== unit && o.geometry !== box) o.geometry.dispose(); if (o.userData.own) o.material.map.dispose(); o.material.dispose(); } });
     }
     scene = new THREE.Scene(); stops = [];
@@ -81,10 +92,11 @@ export function createRoom(el, { name, onMove, onWalk }) {
     const add = s => { stops.push({ ...s, u: at+s.w/2 }); at += s.w+GAP; };
     add({ kind: "intro", w: 4.4, h: 2.9, group: -1 });
     groups.forEach((g, i) => {
-      add({ kind: "head", w: 2.9, h: 1, group: i, title: g.name, count: g.works.length });
+      add({ kind: "head", w: 2.9, h: 1, group: i, title: g.name, count: g.works.reduce((n, w) => n+(w.parts?.length || 1), 0) });
       g.works.forEach((w, k) => {
+        if (w.parts) return add({ kind: "work", w: 2.4, h: 1.65, group: i, nr: k+1, title: w.title, parts: w.parts, part: 0, state: 0 });
         const a = w.w && w.h ? w.w/w.h : 1.2, h = Math.min(2.1, 2.5/a, 1.78/Math.sqrt(a)*1.05);
-        add({ kind: "work", w: h*a, h, group: i, nr: k+1, count: g.works.length, title: w.title, load: w.load, state: 0 });
+        add({ kind: "work", w: h*a, h, group: i, nr: k+1, title: w.title, parts: [w], part: 0, state: 0 });
       });
     });
     L = Math.max(at+1, 70); r = L/(2*PI);
@@ -110,9 +122,17 @@ export function createRoom(el, { name, onMove, onWalk }) {
       const mk = (geo, mat, x, y, z, w, h, d = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(w, h, d); g.add(m); return m; };
       if (s.kind === "work") {
         light(t, s.w+2.1, s.h+2.2);
-        mk(unit, overlay(soft, { opacity: .75 }), 0, -.07, .025, s.w+.42, s.h+.42).renderOrder = 2;
-        mk(box, basic({ color: "#1b1b1c" }), 0, 0, .045, s.w+.012, s.h+.012, .07);
-        s.face = mk(unit, basic({ color: "#e4e4e2" }), 0, 0, .082, s.w, s.h); s.face.userData.i = i;
+        s.shadow = mk(unit, overlay(soft, { opacity: .75 }), 0, 0, .025, 1, 1); s.shadow.renderOrder = 2;
+        s.edge = mk(box, basic({ color: "#1b1b1c" }), 0, 0, .045, 1, 1, .07);
+        s.face = mk(unit, basic({ color: "#e4e4e2" }), 0, 0, .082, 1, 1); s.face.userData.i = i;
+        const n = s.parts.length, p = s.parts[0]; frame(s, p.w && p.h ? p.w/p.h : s.w/s.h); s.minis = [];
+        if (n > 1) s.parts.forEach((p, k) => {         // die kleinen Bilder unter dem großen
+          const w = Math.min(.56, (s.w-(n-1)*.09)/n), h = w*.75, x = (k-(n-1)/2)*(w+.09), y = LOW-.15-h/2;
+          const sh = mk(unit, overlay(soft, { opacity: .5 }), x, y-.02, .02, w+.13, h+.13); sh.renderOrder = 2;
+          const e = mk(box, basic({ color: "#1b1b1c" }), x, y, .035, w+.01, h+.01, .04), f = mk(unit, basic({ color: "#e4e4e2" }), x, y, .058, w, h);
+          f.userData.i = i; f.userData.part = k; s.minis.push({ w, h, e, f, sh });
+        });
+        mark(s);
       } else if (s.kind === "head") s.label = mk(unit, overlay(null, { visible: false }), 0, .1, .03, 2.9, .87);
       else {
         light(t, 7.5, 5.6);
@@ -131,26 +151,36 @@ export function createRoom(el, { name, onMove, onWalk }) {
       }
       dirty = true;
     });
-    near = -1; dirty = true;
+    near = -1; told = ""; dirty = true;
   }
 
   // Bilder laden, wenn man in der Nähe ist, und wieder freigeben, wenn man weg ist.
+  function texture(bmp) {
+    const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0); bmp.close();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  }
   let loading = 0;
   function stream() {
     if (Math.abs(vel) > 16) return;
     for (const s of [...stops].sort((a, b) => Math.abs(wrap(a.u-u))-Math.abs(wrap(b.u-u)))) {
       if (s.kind !== "work") continue;
       const d = Math.abs(wrap(s.u-u));
+      if (d < 15 && !s.mini && s.minis.length) {
+        s.mini = true; const mine = scene;
+        s.minis.forEach((m, k) => s.parts[k].small().then(b => createImageBitmap(b)).then(bmp => {
+          if (mine !== scene) return bmp.close();
+          m.tex = texture(bmp); m.f.material.dispose(); m.f.material = basic({ map: m.tex }); dirty = true;
+        }).catch(() => {}));
+      }
       if (d < 15 && s.state === 0 && loading < 5) {
-        s.state = 1; loading++; const mine = scene;
-        s.load().then(b => b && createImageBitmap(b)).then(bmp => {
+        s.state = 1; loading++; const mine = scene, k = s.part;
+        s.parts[k].load().then(b => b && createImageBitmap(b)).then(bmp => {
+          if (k !== s.part) return bmp?.close();         // inzwischen ein anderes Bild gewählt
           if (!bmp) { s.state = 3; return; }
           if (mine !== scene) return bmp.close();
-          const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0); bmp.close();
-          s.tex = new THREE.CanvasTexture(c); s.tex.colorSpace = THREE.SRGBColorSpace; s.tex.anisotropy = 8;
-          const a = c.width/c.height, h = Math.min(s.h, s.w/a); s.face.scale.set(h*a, h, 1);
+          s.tex?.dispose(); s.tex = texture(bmp); frame(s, s.tex.image.width/s.tex.image.height);
           s.face.material.dispose(); s.face.material = basic({ map: s.tex }); s.state = 2; dirty = true;
-        }).catch(() => { s.state = 3; }).finally(() => { loading--; });
+        }).catch(() => { if (k === s.part) s.state = 3; }).finally(() => { loading--; });
       } else if (d > 34 && s.state === 2) { s.tex.dispose(); s.tex = null; s.face.material.dispose(); s.face.material = basic({ color: "#e4e4e2" }); s.state = 0; }
     }
   }
@@ -182,9 +212,10 @@ export function createRoom(el, { name, onMove, onWalk }) {
     const { far, v, t } = drag; drag = null;
     if (far >= 7) { fling = performance.now()-t < 90 ? Math.max(-14, Math.min(14, v)) : 0; return; }
     ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1, 1-e.clientY/innerHeight*2), cam);
-    const hit = ray.intersectObjects(stops.filter(s => s.face).map(s => s.face))[0]; onWalk?.();
+    const hit = ray.intersectObjects(stops.flatMap(s => s.face ? [s.face, ...s.minis.map(m => m.f).filter(f => f.visible)] : []))[0]; onWalk?.();
     if (!hit) { zoom = false; dirty = true; return; }
-    const i = hit.object.userData.i, here = closest(u) === i; zoom = !(zoom && here); go(i);
+    const { i, part } = hit.object.userData; if (part !== undefined) { pick(stops[i], part); return go(i); }
+    const here = closest(u) === i; zoom = !(zoom && here); go(i);
   });
   const held = new Set();
   addEventListener("keydown", e => {
@@ -196,7 +227,11 @@ export function createRoom(el, { name, onMove, onWalk }) {
     if (e.code === "Enter" && e.target === el) { zoom = !zoom; go(closest(u)); }
   });
   addEventListener("keyup", e => held.delete(e.code));
-  function step(d) { go(closest(to)+d); }
+  function step(d) {
+    const s = stops[closest(to)], k = s.part+d;       // groß gezeigte Serie: erst durch ihre Bilder
+    if (zoom && s.parts && k >= 0 && k < s.parts.length) return pick(s, k);
+    go(closest(to)+d);
+  }
 
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix(); dirty = true;
@@ -204,11 +239,11 @@ export function createRoom(el, { name, onMove, onWalk }) {
   addEventListener("resize", resize); resize();
   function wanted() {                                // Abstand zur Wand
     const s = stops[closest(to)], a = cam.aspect;
-    if (zoom && s.kind === "work") return Math.max(1, s.h/2/TAN*(innerHeight/(innerHeight-250)), s.w/2/TAN/a*1.08)+.1;
+    if (zoom && s.kind === "work") return Math.max(1, s.fh/2/TAN*(innerHeight/Math.max(200, innerHeight-(innerWidth <= 1080 ? 365 : 268))), s.fw/2/TAN/a*1.08)+.1;
     return Math.min(8.5, Math.max(s.kind === "intro" ? 5.7 : 4.7, (s.kind === "intro" ? 4.5 : 2.85)/2/TAN/a));
   }
 
-  let before = performance.now(), was = "", wasZoom = false;
+  let before = performance.now(), was = "";
   renderer.setAnimationLoop(now => {
     if (!scene) return;
     const dt = Math.min(.05, (now-before)/1000); before = now;
@@ -219,16 +254,19 @@ export function createRoom(el, { name, onMove, onWalk }) {
     u += calm ? to-u : Math.max(-lim, Math.min(lim, (to-u)*k)); vel = (u-old)/(dt || .016);
     dist += (wanted()-dist)*(calm ? 1 : 1-Math.exp(-4*dt));
     if (Math.abs(to-u) < .0005) u = to;
+    const mid = stops[closest(to)], up = zoom && mid.y || 0; high += (up-high)*(calm ? 1 : 1-Math.exp(-4*dt));
+    if (zoom !== hidden) { hidden = zoom; dirty = true; }
+    for (const s of stops) if (s.minis?.length) { const show = !zoom || cam.aspect < 1 && s.fw > 2; for (const m of s.minis) m.e.visible = m.f.visible = m.sh.visible = show; }   // groß nur, wenn darunter Platz ist
     stream();
     const t = u/r, q = r-dist;
-    cam.position.set(Math.sin(t)*q, zoom ? HANG : HANG-.05, -Math.cos(t)*q); cam.rotation.set(0, -t, 0);
+    cam.position.set(Math.sin(t)*q, HANG-.03+high, -Math.cos(t)*q); cam.rotation.set(0, -t, 0);
     // Nur zeichnen, wenn sich etwas ändert. Schwache Geräte bekommen weniger Auflösung.
-    const is = `${u.toFixed(4)},${dist.toFixed(3)}`;
+    const is = `${u.toFixed(4)},${dist.toFixed(3)},${high.toFixed(3)}`;
     if (is === was && !dirty) { slow = 0; return; }
     if (is !== was && dt > .026) slow++; else slow = Math.max(0, slow-1);
     if (slow > 14 && ratio > 1) { ratio = Math.max(1, ratio-.5); renderer.setPixelRatio(ratio); slow = 0; }
     was = is; dirty = false;
-    const c = closest(u); if (c !== near || zoom !== wasZoom) { near = c; wasZoom = zoom; onMove(stops[c], zoom); }
+    near = closest(u); const key = `${near},${stops[near].part},${zoom}`; if (key !== told) { told = key; onMove(stops[near], zoom); }
     renderer.clear(); cam.layers.set(0); scene.scale.y = -1; renderer.render(scene, cam);   // Spiegelbild im Boden
     renderer.clearDepth(); cam.layers.enable(1); scene.scale.y = 1; renderer.render(scene, cam);
   });
@@ -238,6 +276,6 @@ export function createRoom(el, { name, onMove, onWalk }) {
     group(i) { zoom = false; go(stops.findIndex(s => s.kind === "head" && s.group === i)); },
     home() { go(0); },
     unzoom() { zoom = false; dirty = true; },
-    get at() { return { u, to, near, dist, zoom, L, stops: stops.map(s => ({ kind: s.kind, title: s.title, state: s.state, u: s.u })) }; },
+    get at() { return { u, to, near, dist, zoom, L, stops: stops.map(s => ({ kind: s.kind, title: s.title, state: s.state, u: s.u, part: s.part, n: s.parts?.length })) }; },
   };
 }
